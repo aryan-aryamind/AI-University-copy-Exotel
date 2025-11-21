@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Call Users</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; max-width: 800px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        button { padding: 6px 12px; cursor: pointer; }
+        #status { margin-top: 20px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>Users and PDFs</h1>
+    <table>
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>PDF File</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.user }}</td>
+                <td>{{ u.pdf }}</td>
+                <td>
+                    <button onclick="callUser('{{ u.user }}', '{{ u.pdf }}')">Call Now</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div id="status"></div>
+
+    <script>
+        async function callUser(user, pdf) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = `Calling user ${user} with PDF ${pdf}...`;
+
+            try {
+                const response = await fetch('/make-calls', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user, pdf })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    let successCount = 0;
+                    let errorCount = 0;
+                    let messages = [];
+
+                    data.forEach(item => {
+                        if (item.call_sid) {
+                            successCount++;
+                            messages.push(`Call to ${item.number} initiated (SID: ${item.call_sid})`);
+                        } else if (item.error) {
+                            errorCount++;
+                            messages.push(`Failed to call ${item.number}: ${item.error}`);
+                        }
+                    });
+
+                    statusDiv.innerHTML = `<p>Calls initiated: ${successCount}</p><p>Errors: ${errorCount}</p><pre>${messages.join('\n')}</pre>`;
+                } else {
+                    statusDiv.textContent = `Error: ${data.error || 'Unknown error'}`;
+                }
+            } catch (err) {
+                statusDiv.textContent = `Request failed: ${err.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

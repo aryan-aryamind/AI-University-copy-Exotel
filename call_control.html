@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twilio Call Control</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            margin-bottom: 8px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .call-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .call-info.active {
+            display: block;
+        }
+
+        .call-info p {
+            margin: 8px 0;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .call-info strong {
+            color: #667eea;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .call-history {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .call-history h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 15px;
+        }
+
+        .call-item {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .call-item .call-sid {
+            color: #667eea;
+            font-weight: 600;
+            font-family: monospace;
+        }
+
+        .call-item .call-status {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .call-status.initiated {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .call-status.ringing {
+            background: #cfe2ff;
+            color: #084298;
+        }
+
+        .call-status.answered {
+            background: #d1e7dd;
+            color: #0f5132;
+        }
+
+        .call-status.completed {
+            background: #d1e7dd;
+            color: #0f5132;
+        }
+
+        .call-status.failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📞 Twilio Call Control</h1>
+        
+        <form id="callForm">
+            <div class="form-group">
+                <label for="toNumber">To Number (e.g., +1234567890):</label>
+                <input type="text" id="toNumber" placeholder="+917043156067" value="+917043156067" required>
+            </div>
+            
+            <button type="submit" class="btn" id="callBtn">Make Call</button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 10px; color: #666;">Initiating call...</p>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="call-info" id="callInfo">
+            <p><strong>Call SID:</strong> <span id="callSid"></span></p>
+            <p><strong>To Number:</strong> <span id="callToNumber"></span></p>
+            <p><strong>Status:</strong> <span id="callStatus"></span></p>
+        </div>
+
+        <div class="call-history">
+            <h2>Recent Calls</h2>
+            <div id="callHistory">
+                <p style="color: #999; text-align: center;">No calls yet</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const callForm = document.getElementById('callForm');
+        const callBtn = document.getElementById('callBtn');
+        const loading = document.getElementById('loading');
+        const status = document.getElementById('status');
+        const callInfo = document.getElementById('callInfo');
+        const callHistory = document.getElementById('callHistory');
+        let statusCheckInterval = null;
+
+        callForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const toNumber = document.getElementById('toNumber').value.trim();
+            
+            if (!toNumber) {
+                showStatus('Please enter a phone number', 'error');
+                return;
+            }
+
+            // Disable button and show loading
+            callBtn.disabled = true;
+            loading.classList.add('active');
+            status.classList.remove('success', 'error', 'info');
+            callInfo.classList.remove('active');
+
+            try {
+                const response = await fetch('/make-call', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        to_number: toNumber
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showStatus('Call initiated successfully!', 'success');
+                    showCallInfo(data.call_sid, toNumber, data.status);
+                    addToCallHistory(data.call_sid, toNumber, data.status);
+                    
+                    // Start checking call status
+                    startStatusCheck(data.call_sid);
+                } else {
+                    showStatus('Error: ' + (data.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                showStatus('Error: ' + error.message, 'error');
+            } finally {
+                callBtn.disabled = false;
+                loading.classList.remove('active');
+            }
+        });
+
+        function showStatus(message, type) {
+            status.textContent = message;
+            status.className = 'status ' + type;
+        }
+
+        function showCallInfo(callSid, toNumber, callStatus) {
+            document.getElementById('callSid').textContent = callSid;
+            document.getElementById('callToNumber').textContent = toNumber;
+            document.getElementById('callStatus').textContent = callStatus;
+            callInfo.classList.add('active');
+        }
+
+        function addToCallHistory(callSid, toNumber, status) {
+            // Remove "No calls yet" message
+            if (callHistory.querySelector('p')) {
+                callHistory.innerHTML = '';
+            }
+
+            const callItem = document.createElement('div');
+            callItem.className = 'call-item';
+            callItem.innerHTML = `
+                <span class="call-sid">${callSid}</span>
+                <span class="call-status ${status}">${status}</span><br>
+                <span style="color: #666;">To: ${toNumber}</span>
+            `;
+            callItem.id = `call-${callSid}`;
+            
+            callHistory.insertBefore(callItem, callHistory.firstChild);
+            
+            // Keep only last 10 calls
+            while (callHistory.children.length > 10) {
+                callHistory.removeChild(callHistory.lastChild);
+            }
+        }
+
+        function updateCallStatus(callSid, newStatus) {
+            const callItem = document.getElementById(`call-${callSid}`);
+            if (callItem) {
+                const statusSpan = callItem.querySelector('.call-status');
+                statusSpan.textContent = newStatus;
+                statusSpan.className = 'call-status ' + newStatus;
+            }
+            
+            // Update call info if it's the current call
+            if (document.getElementById('callSid').textContent === callSid) {
+                document.getElementById('callStatus').textContent = newStatus;
+            }
+        }
+
+        async function checkCallStatus(callSid) {
+            try {
+                const response = await fetch(`/call-status/${callSid}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    updateCallStatus(callSid, data.status);
+                    
+                    // Stop checking if call is completed or failed
+                    if (data.status === 'completed' || data.status === 'failed' || 
+                        data.status === 'busy' || data.status === 'no-answer') {
+                        stopStatusCheck();
+                    }
+                }
+            } catch (error) {
+                console.error('Error checking call status:', error);
+            }
+        }
+
+        function startStatusCheck(callSid) {
+            // Clear any existing interval
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+            }
+
+            // Check status every 3 seconds
+            statusCheckInterval = setInterval(() => {
+                checkCallStatus(callSid);
+            }, 3000);
+        }
+
+        function stopStatusCheck() {
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+                statusCheckInterval = null;
+            }
+        }
+    </script>
+</body>
+</html>
+
